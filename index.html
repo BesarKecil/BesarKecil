@@ -180,12 +180,11 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
 }
 .modal.open{opacity:1;visibility:visible}
 .sheet{
-  width:min(960px,100%);max-height:100%;overflow:auto;
+  max-width:100%;max-height:100%;overflow:auto;
   background:var(--wine);border:1px solid var(--line);border-radius:18px;padding:14px;
-  transform:scale(.95);transition:transform .35s var(--ease),width .4s var(--ease);
+  transform:scale(.95);transition:transform .35s var(--ease);
 }
 .modal.open .sheet{transform:none}
-.modal.wide .sheet{width:min(1600px,100%)}
 .p-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .p-head h2{font-family:var(--serif);font-weight:800;font-size:1.05rem;line-height:1.25;letter-spacing:-.01em}
 .p-head p{color:var(--mute);font-size:.85rem}
@@ -196,14 +195,9 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
 }
 .icon-btn:hover{background:rgba(246,236,243,.1);border-color:var(--brass)}
 .icon-btn:active{transform:scale(.94)}
-.icon-btn[aria-pressed="true"]{background:var(--bone);color:var(--ink);border-color:var(--bone)}
 .icon-btn svg{width:19px;height:19px}
-.stage{
-  aspect-ratio:16/9;max-height:calc(100vh - 130px);background:#000;border-radius:10px;overflow:hidden;
-  display:grid;place-items:center;
-}
+.stage{background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;max-width:100%}
 .stage video,.stage iframe{width:100%;height:100%;border:0;background:#000;object-fit:contain}
-.stage:fullscreen{max-height:none;aspect-ratio:auto;border-radius:0}
 .card.active .thumb{border-color:var(--rose);box-shadow:0 0 0 2px rgba(255,61,129,.35)}
 .nofile{padding:24px;text-align:center;color:var(--mute);font-size:.92rem}
 .nofile strong{display:block;color:var(--bone);margin-bottom:6px}
@@ -271,7 +265,7 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
 <main class="wrap">
   <section class="hero">
     <h1>Malam ini, <em>tontonan</em> pilihanmu</h1>
-    <p>Koleksi pribadi yang tertata rapi. Pilih satu judul, pemutar langsung terbuka di tengah layar. Perbesar atau layar penuh kapan saja.</p>
+    <p>Koleksi pribadi yang tertata rapi. Pilih satu judul, pemutar langsung terbuka di tengah layar dengan ukuran menyesuaikan videonya.</p>
     <div class="drape" aria-hidden="true"></div>
   </section>
 
@@ -305,12 +299,6 @@ footer .wrap{display:flex;flex-direction:column;gap:6px}
         <p id="pMeta"></p>
       </div>
       <div class="p-btns">
-        <button class="icon-btn" id="btnWide" type="button" aria-pressed="false" aria-label="Perbesar pemutar" title="Perbesar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/></svg>
-        </button>
-        <button class="icon-btn" id="btnFull" type="button" aria-label="Layar penuh" title="Layar penuh">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        </button>
         <button class="icon-btn" id="btnClose" type="button" aria-label="Tutup pemutar" title="Tutup">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
         </button>
@@ -367,6 +355,7 @@ const mediaUrl = (f, dir) => /^https?:\/\//i.test(f) ? f : encodeURI(dir + f);
 const $ = id => document.getElementById(id);
 const grid = $("grid"), chips = $("chips"), count = $("count"), q = $("q");
 const stage = $("stage"), modal = $("modal"), gate = $("gate");
+const sheet = modal.querySelector(".sheet");
 let activeCat = "Semua", current = -1, lastFocus = null;
 
 const playIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
@@ -428,12 +417,13 @@ function loadVideo(i, play){
   const setMeta = () => { $("pMeta").textContent = v.category + (v.duration ? " - " + v.duration : ""); };
   setMeta();
   stage.innerHTML = "";
+  fitStage(1280, 720);
   if(v.file){
     const el = document.createElement("video");
     el.controls = true; el.playsInline = true; el.preload = "metadata";
     if(v.poster) el.poster = mediaUrl(v.poster, POSTER_DIR);
     el.src = mediaUrl(v.file, VIDEO_DIR);
-    el.addEventListener("loadedmetadata", () => { if(!v.duration && isFinite(el.duration)) v.duration = fmt(el.duration); setMeta(); });
+    el.addEventListener("loadedmetadata", () => { if(!v.duration && isFinite(el.duration)) v.duration = fmt(el.duration); setMeta(); if(el.videoWidth) fitStage(el.videoWidth, el.videoHeight); });
     el.addEventListener("error", () => {
       stage.innerHTML = '<div class="nofile"><strong>File video tidak ditemukan</strong>Pastikan file <code>' + esc(VIDEO_DIR + v.file) + '</code> sudah diunggah ke hosting dengan nama yang sama.</div>';
     }, { once: true });
@@ -469,24 +459,18 @@ function closeVideo(){
   if(lastFocus) lastFocus.focus();
 }
 
-function toggleFull(){
-  if(document.fullscreenElement || document.webkitFullscreenElement){
-    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    return;
-  }
-  const rq = stage.requestFullscreen || stage.webkitRequestFullscreen;
-  if(rq){ rq.call(stage); return; }
-  const vid = stage.querySelector("video");
-  if(vid && vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+function fitStage(vw, vh){
+  const cs = getComputedStyle(sheet);
+  const pad = parseFloat(cs.paddingLeft) + 1;
+  const edge = innerWidth >= 640 ? 24 : 14;
+  const k = Math.min(1, (innerWidth - edge * 2 - pad * 2) / vw, (innerHeight - edge * 2 - pad * 2 - 76) / vh);
+  const w = Math.round(vw * k), h = Math.round(vh * k);
+  stage.style.width = w + "px";
+  stage.style.height = h + "px";
+  sheet.style.width = (Math.max(w, 260) + pad * 2) + "px";
+  fitStage.dims = [vw, vh];
 }
-
-function setWide(on){
-  modal.classList.toggle("wide", on);
-  const b = $("btnWide");
-  b.setAttribute("aria-pressed", String(on));
-  b.setAttribute("aria-label", on ? "Kecilkan pemutar" : "Perbesar pemutar");
-  b.title = on ? "Kecilkan" : "Perbesar";
-}
+fitStage.dims = [1280, 720];
 
 grid.addEventListener("click", e => {
   const c = e.target.closest(".card");
@@ -499,11 +483,9 @@ chips.addEventListener("click", e => {
   buildChips(); render();
 });
 q.addEventListener("input", render);
-$("btnWide").addEventListener("click", () => setWide(!modal.classList.contains("wide")));
 $("btnClose").addEventListener("click", closeVideo);
 modal.addEventListener("click", e => { if(e.target === modal) closeVideo(); });
-$("btnFull").addEventListener("click", toggleFull);
-stage.addEventListener("dblclick", toggleFull);
+addEventListener("resize", () => { if(modal.classList.contains("open")) fitStage(...fitStage.dims); });
 document.addEventListener("keydown", e => { if(e.key === "Escape" && modal.classList.contains("open") && !document.fullscreenElement) closeVideo(); });
 
 function passGate(){
